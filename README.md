@@ -38,3 +38,20 @@ See [provenance](docs/PROVENANCE.md).
 ## Attribution
 
 Portfolio owner: Subrina Rahman Faria. Newly developed with AI assistance; see the provenance note for the distinction from original internship work.
+
+## Warehouse reconciliation
+
+[Monthly SQL](monthly.sql) ranks valid rows by their original source order so a duplicate cannot inflate totals. Run `python -m unittest test_warehouse -v` to compare every monthly group against the Python pipeline using SQLite, 10,000 generated events and a repeated event. This test covers the generated schema with valid ISO dates. It does not exercise Hive itself.
+
+For a separate Hive demonstration in a fresh scratch database, run these commands from the project root with Hadoop and Beeline configured. Use a new HDFS path and set HIVE_URL to your own JDBC connection URL. The generator rewrites output/events.csv and output/staged.tsv.
+
+```bash
+python test_warehouse.py
+input="/user/$USER/lakeflow-$(date +%s)"
+hdfs dfs -mkdir -p "$input"
+hdfs dfs -put output/staged.tsv "$input/"
+cat warehouse.hql monthly.sql > output/demo.hql
+beeline -u "$HIVE_URL" --hivevar input_dir="$input" -f output/demo.hql
+```
+
+[External table definition](warehouse.hql) expects only the staged TSV. A previously created table keeps its old location. Compare event counts, units and revenue in cents with the Python monthly output before relying on the cluster result.
